@@ -1,0 +1,549 @@
+/* All styling for the Animator app. Its code only attaches class names. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+
+/* ── Layout: two columns ─────────────────────────────────────────────────── */
+
+.app {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  background: #1a1a2e;
+  color: #d4c5a0;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+}
+
+/* Left column: the code editor. */
+.code-col {
+  width: 42%;
+  min-width: 320px;
+  max-width: 720px;
+  flex-shrink: 0;
+  display: flex;
+  border-right: 1px solid #3a3a5e;
+  background: #0f0f1e;
+}
+
+/* The code column stays in the DOM when collapsed, so CodeMirror keeps its
+   state; hiding it gives the right column the full width. */
+.app.code-hidden .code-col { display: none; }
+
+/* A small icon button (the code pane's collapse toggle, the playback controls
+   and the delete button). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2a2a4a;
+  color: #d4c5a0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  transition: background 120ms ease, color 120ms ease;
+}
+.icon-btn:hover { background: #3a3a5e; color: #f0e2bc; }
+/* A Lucide icon (see icons.gleam), drawn in the button's text colour. */
+.icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+/* ── Code panel (left column) ───────────────────────────────────────────── */
+
+.code-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #1a1a3e;
+  border-bottom: 1px solid #3a3a5e;
+}
+.code-title {
+  color: #e8d8b0;
+  font-family: 'Georgia', serif;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+/* The drawing drop-down and its delete button, which fill the header beside the
+   collapse button. */
+.library {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Visible drawing <select> used by the library drop-down. */
+.library-select {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  color: #e8d8b0;
+  font-family: 'Georgia', serif;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  background: #2a2a4a;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.library-select:hover { background: #3a3a5e; }
+.library-select:focus-visible {
+  outline: 2px solid #89ddff;
+  outline-offset: 2px;
+}
+/* The drawing picker: a button showing the open drawing's name, which reads
+   as the panel's title, and the menu it opens. */
+.drawing-picker {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+/* The browser's own drop-down stays in the page, under the button and
+   transparent. It must not be removed with display: none: tools that drive
+   the page (the course's tests among them) only use a control that is laid
+   out. It takes no clicks, and is skipped by the keyboard and screen readers. */
+.drawing-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  appearance: none;
+}
+.drawing-trigger {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  color: #e8d8b0;
+  font-family: 'Georgia', serif;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  background: #2a2a4a;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.drawing-trigger:hover,
+.drawing-trigger[aria-expanded="true"] { background: #3a3a5e; }
+.drawing-trigger:focus-visible {
+  outline: 2px solid #89ddff;
+  outline-offset: 2px;
+}
+.drawing-trigger-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawing-trigger .icon {
+  flex-shrink: 0;
+  color: #b8a888;
+  transition: transform 150ms ease;
+}
+.drawing-trigger[aria-expanded="true"] .icon { transform: rotate(180deg); }
+
+/* Catches the click that closes the menu. */
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.drawing-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: min(420px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: 4px;
+  background: #1f1f3d;
+  border: 1px solid #4a4a8a;
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  transform-origin: top center;
+  animation: menu-in 120ms ease-out;
+}
+.menu-label {
+  padding: 8px 8px 4px 32px;
+  color: #8a8aca;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  user-select: none;
+}
+.menu-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  color: #d4c5a0;
+  font-size: 13px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+.menu-option.active { background: #3a3a5e; color: #f0e2bc; }
+.menu-option[aria-selected="true"] { color: #f0e2bc; }
+/* A fixed slot, so names line up whether or not a row has a check mark. */
+.menu-option-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: #89ddff;
+}
+.menu-action .menu-option-icon { color: #b8a888; }
+.menu-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-separator {
+  height: 1px;
+  margin: 4px -4px;
+  background: #3a3a5e;
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Wrapper holding the editor. */
+.code-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+}
+/* CodeMirror mount node: grows to fill the panel. */
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: #0d0d1a;
+}
+.code-editor .cm-editor { width: 100%; height: 100%; }
+
+/* Collapsible reference of the built-ins available to draw functions. */
+.reference {
+  margin: 8px 14px 0;
+  border: 1px solid #3a3a5e;
+  border-radius: 4px;
+  background: #0d0d1a;
+  overflow: hidden;
+}
+.reference-summary {
+  padding: 6px 12px;
+  cursor: pointer;
+  color: #b8a888;
+  font-family: monospace;
+  font-size: 12px;
+  user-select: none;
+}
+.reference-summary:hover { color: #e8d8b0; }
+.reference-body {
+  padding: 4px 12px 10px;
+  border-top: 1px solid #3a3a5e;
+}
+.reference-group { margin-top: 8px; }
+.reference-group-title {
+  color: #8a8aca;
+  font-family: monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.reference-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 1px 0;
+}
+.reference-sig {
+  color: #89ddff;
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre;
+}
+.reference-desc { color: #6a7a8a; font-size: 11px; }
+
+/* ── Animation area (right column) ──────────────────────────────────────── */
+
+/* The canvas, with the controls docked beneath it. */
+.anim-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0a0a14;
+}
+
+.canvas-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a14;
+  container-type: size;
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid #89ddff;
+  outline-offset: 2px;
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn:disabled:hover { background: #2a2a4a; }
+
+/* ── Controls (under the canvas) ────────────────────────────────────────── */
+
+/* The playback buttons and the two sliders. On a narrow pane the sliders wrap
+   onto their own rows. */
+.controls {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 10px 16px;
+  background: #1a1a3e;
+  border-top: 1px solid #3a3a5e;
+}
+.control-buttons { display: flex; gap: 6px; }
+/* Fixed size, so the bar doesn't shift when play turns into pause. */
+.control-btn {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+}
+/* A button that is switched on (sound, spin). */
+.toggle-btn[aria-pressed="true"] {
+  background: #d4c5a0;
+  border-color: #d4c5a0;
+  color: #1a1a2e;
+}
+.toggle-btn[aria-pressed="true"]:hover { background: #f0e2bc; color: #1a1a2e; }
+.speed-reset {
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-left: -8px;
+}
+
+.slider {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.slider-label {
+  color: #b8a888;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+/* Fixed width and tabular digits, so the slider doesn't resize as its value
+   changes. */
+.slider-value {
+  width: 6.5ch;
+  text-align: right;
+  color: #e8d8b0;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slider-input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #3a3a5e;
+}
+.slider-input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #3a3a5e;
+}
+.slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid #1a1a3e;
+  border-radius: 50%;
+  background: #d4c5a0;
+  box-shadow: 0 0 0 1px #4a4a8a;
+  transition: transform 100ms ease, background 100ms ease;
+}
+.slider-input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #1a1a3e;
+  border-radius: 50%;
+  background: #d4c5a0;
+  box-shadow: 0 0 0 1px #4a4a8a;
+}
+.slider-input:hover::-webkit-slider-thumb,
+.slider-input:active::-webkit-slider-thumb {
+  background: #f0e2bc;
+  transform: scale(1.15);
+}
+.slider-input:hover::-moz-range-thumb { background: #f0e2bc; }
+.slider-input:focus-visible {
+  outline: 2px solid #89ddff;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Why the code can't be drawn, docked along the bottom of the pane. It overlays
+   the canvas instead of resizing it, and waits a moment before fading in so that
+   the errors of a half-typed line don't flash by. */
+.error-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  max-height: 40%;
+  overflow: auto;
+  padding: 10px 14px;
+  background: #24121c;
+  border: 1px solid #6e3345;
+  border-left: 3px solid #ff6b81;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  animation: error-in 160ms ease-out 250ms both;
+}
+.error-label {
+  flex-shrink: 0;
+  color: #ff6b81;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.error-message {
+  color: #ffd9de;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+@keyframes error-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas { transition: none; }
+  .error-bar { animation: none; }
+  .drawing-menu { animation: none; }
+  .drawing-trigger .icon { transition: none; }
+}
+
+/* A 3D drawing is turned by dragging it. */
+.canvas.orbit { cursor: grab; touch-action: none; }
+.canvas.orbit:active { cursor: grabbing; }
+.canvas.orbit:focus-visible {
+  outline: 2px solid #89ddff;
+  outline-offset: -2px;
+}
+
+/* The tools of a 3D drawing, over the top-right corner of the canvas area. */
+.orbit-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.orbit-hint {
+  margin-right: 6px;
+  color: #8a8aa8;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+/* On a narrow pane there is only room for the buttons. */
+@container (max-width: 420px) {
+  .orbit-hint { display: none; }
+}
+
+/* Button that reveals the code column again when it is hidden. */
+.reveal-code {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+}
+
+/* A centred square that fits the (possibly non-square) animation area. Give your
+   <canvas> this class, so that drawings aren't stretched. */
+.canvas {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  transition: opacity 180ms ease;
+}
+/* While the code is broken the canvas keeps the last drawing that worked, dimmed
+   to show that it no longer matches the code. */
+.canvas.stale { opacity: 0.35; }
+
